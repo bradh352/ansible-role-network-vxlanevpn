@@ -1,0 +1,29 @@
+---
+# Package lists for the pinned builds; installed systemd binaries are added (see "Pinned packages" in README.md).
+# Only used when network_vxlanevpn_systemd_version / _kernel_version / _frr_version are set.
+network_vxlanevpn_systemd_packages:
+  - systemd
+  - systemd-sysv
+  - systemd-resolved
+  - libsystemd0
+  - libsystemd-shared
+  - libudev1
+  - udev
+  - libpam-systemd
+  - libnss-systemd
+network_vxlanevpn_kernel_flavour: generic
+network_vxlanevpn_kernel_packages:
+  - "linux-image-unsigned-{{ network_vxlanevpn_kernel_abi }}-{{ network_vxlanevpn_kernel_flavour }}"
+  - "linux-modules-{{ network_vxlanevpn_kernel_abi }}-{{ network_vxlanevpn_kernel_flavour }}"
+  - "linux-headers-{{ network_vxlanevpn_kernel_abi }}-{{ network_vxlanevpn_kernel_flavour }}"
+  - "linux-tools-{{ network_vxlanevpn_kernel_abi }}-{{ network_vxlanevpn_kernel_flavour }}"
+  - "{{ network_vxlanevpn_kernel_source }}-headers-{{ network_vxlanevpn_kernel_abi }}"
+  - "{{ network_vxlanevpn_kernel_source }}-tools-{{ network_vxlanevpn_kernel_abi }}"
+network_vxlanevpn_kernel_block:
+  - "linux-image-{{ network_vxlanevpn_kernel_abi }}-{{ network_vxlanevpn_kernel_flavour }}"
+  - "linux-{{ network_vxlanevpn_kernel_flavour }}-hwe-{{ ansible_facts['distribution_version'] }}"
+  - "linux-image-{{ network_vxlanevpn_kernel_flavour }}-hwe-{{ ansible_facts['distribution_version'] }}"
+  - "linux-headers-{{ network_vxlanevpn_kernel_flavour }}-hwe-{{ ansible_facts['distribution_version'] }}"
+network_vxlanevpn_frr_packages:
+  - frr
+  - frr-pythontools

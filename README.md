@@ -307,6 +307,47 @@ host doesn't come up, run `restore` from the console.
       e.g. `8.8.8.8` or `2001:4860:4860::8888`
     * `search`: List of search domains, e.g. `internal.example.com`
 
+* `network_vxlanevpn_apt_repo`: Optional. URL of an apt repository (unsigned,
+  `[trusted=yes]`) with the pinned builds below, e.g.
+  `http://apt.example.com/ubuntu-noble-evpn`.
+  `network_vxlanevpn_apt_suite` defaults to the release codename,
+  `network_vxlanevpn_apt_component` to `main`.
+* `network_vxlanevpn_systemd_version`: Optional. Pin and install this systemd
+  version, e.g. `255.4-1ubuntu8.19+local1`. See "Pinned packages".
+* `network_vxlanevpn_kernel_version`: Optional. Pin and install this kernel
+  version, e.g. `7.0.0-43.43~24.04.1+local1`. Needs `network_vxlanevpn_kernel_abi`
+  (e.g. `7.0.0-43`) and `network_vxlanevpn_kernel_source` (e.g. `linux-hwe-7.0`).
+  `network_vxlanevpn_kernel_flavour` defaults to `generic`.
+* `network_vxlanevpn_frr_version`: Optional. Pin and install this FRR version,
+  e.g. `8.4.4-1.1ubuntu6.8+local1`. See "Pinned packages".
+
+### Pinned packages
+
+EVPN needs fixes Ubuntu noble doesn't ship yet. For multihoming, FRR installs
+MACs behind a remote Ethernet Segment as vxlan fdb entries that point to fdb
+nexthop groups; separately, FRR 8.4.4's zebra can keep a moved MAC on its old
+VTEP:
+
+| Package | Problem | Bug |
+|---|---|---|
+| systemd | networkd 255 aborts on fdb nexthops, and ignores `ManageForeignNextHops=` | [LP: #2174541](https://bugs.launchpad.net/ubuntu/+source/systemd/+bug/2174541) |
+| kernel | vxlan rejects dynamic fdb entries with a nexthop ID (CVE-2026-98023 fix) | [LP: #2174656](https://bugs.launchpad.net/ubuntu/+source/linux/+bug/2174656) |
+| frr | zebra ignores a lower MAC-mobility sequence number from bgpd after a MAC moves, and keeps forwarding to the old VTEP | [LP: #2178228](https://bugs.launchpad.net/ubuntu/+source/frr/+bug/2178228) |
+
+With the versions set, the role adds the repository, pins those exact versions
+(priority 1001, so they win over newer Ubuntu updates), installs them without
+restarting anything, and reboots (`network_vxlanevpn_reboot`, one host at a
+time). For the kernel it also blocks Ubuntu's signed image of the same ABI,
+which conflicts with the unsigned build, and the HWE kernel metas, which would
+pull in a newer ABI without the fix. That stops kernel updates until the pin
+is removed.
+
+The repository must carry builds with the fixes above. The kernel image is
+unsigned, so Secure Boot must be off.
+
+To go back once Ubuntu ships the fixes: unset the variables (the role then
+removes the pins), reinstall the HWE meta
+(`apt-get install linux-generic-hwe-24.04`), upgrade, and reboot.
 
 ***NOTE***: Typically variables will be placed in the host vars, it is
 recommended to create a file like `host_vars/host-fqdn.yml` that contains
