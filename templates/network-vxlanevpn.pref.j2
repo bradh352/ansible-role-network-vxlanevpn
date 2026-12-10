@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+{% if network_vxlanevpn_systemd_version is defined %}
+
+# systemd-networkd aborts on fdb nexthops (LP: #2174541)
+Package: systemd systemd-* libsystemd* libnss-systemd libnss-mymachines libnss-resolve libnss-myhostname libpam-systemd libudev* udev
+Pin: version {{ network_vxlanevpn_systemd_version }}
+Pin-Priority: 1001
+{% endif %}
+{% if network_vxlanevpn_kernel_version is defined %}
+
+# vxlan rejects dynamic fdb entries with a nexthop ID (LP: #2174656)
+Package: {{ network_vxlanevpn_kernel_packages | join(' ') }}
+Pin: version {{ network_vxlanevpn_kernel_version }}
+Pin-Priority: 1001
+
+# Ubuntu's signed image for the same ABI conflicts with the unsigned one, and
+# the kernel metas would pull in a newer ABI without the fix.
+Package: {{ network_vxlanevpn_kernel_block | join(' ') }}
+Pin: version *
+Pin-Priority: -1
+{% endif %}
+{% if network_vxlanevpn_frr_version is defined %}
+
+# zebra ignores a lower EVPN MAC-mobility sequence number from bgpd and keeps
+# forwarding to the old VTEP (LP: #2178228)
+Package: frr frr-*
+Pin: version {{ network_vxlanevpn_frr_version }}
+Pin-Priority: 1001
+{% endif %}

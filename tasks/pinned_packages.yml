@@ -1,0 +1,66 @@
+---
+# Local builds of systemd, the kernel and FRR with EVPN fixes, from an extra
+# apt repository, pinned to exact versions. Each part is off unless its
+# version is set. See "Pinned packages" in README.md.
+- name: "APT: Add the repository for pinned packages"
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/network-vxlanevpn.list
+    content: >
+      deb [trusted=yes] {{ network_vxlanevpn_apt_repo }}
+      {{ network_vxlanevpn_apt_suite | default(ansible_facts['distribution_release']) }}
+      {{ network_vxlanevpn_apt_component | default('main') }}
+    owner: root
+    mode: "0644"
+  when: network_vxlanevpn_apt_repo is defined
+
+- name: "APT: Pin systemd, the kernel and FRR"
+  ansible.builtin.template:
+    src: network-vxlanevpn.pref.j2
+    dest: /etc/apt/preferences.d/network-vxlanevpn.pref
+    owner: root
+    mode: "0644"
+  when: network_vxlanevpn_systemd_version is defined or network_vxlanevpn_kernel_version is defined or network_vxlanevpn_frr_version is defined
+
+- name: "APT: Remove the pins"
+  ansible.builtin.file:
+    path: /etc/apt/preferences.d/network-vxlanevpn.pref
+    state: absent
+  when: network_vxlanevpn_systemd_version is not defined and network_vxlanevpn_kernel_version is not defined and network_vxlanevpn_frr_version is not defined
+
+# systemd's binaries depend on each other's exact version, so move every one
+# that is installed, not just the base set.
+- name: "APT: Find the installed systemd packages"
+  ansible.builtin.shell: >-
+    dpkg-query -W -f='${db:Status-Abbrev} ${source:Package} ${Package}\n'
+    | awk '$1 == "ii" && $2 == "systemd" {print $3}'
+  register: network_vxlanevpn_systemd_installed
+  changed_when: false
+  check_mode: false
+  when: network_vxlanevpn_systemd_version is defined
+
+# Same for FRR: frr-pythontools and the other binaries must match frr exactly.
+- name: "APT: Find the installed FRR packages"
+  ansible.builtin.shell: >-
+    dpkg-query -W -f='${db:Status-Abbrev} ${source:Package} ${Package}\n'
+    | awk '$1 == "ii" && $2 == "frr" {print $3}'
+  register: network_vxlanevpn_frr_installed
+  changed_when: false
+  check_mode: false
+  when: network_vxlanevpn_frr_version is defined
+
+# Nothing restarts here: the new systemd, kernel and FRR take effect at the reboot.
+- name: "APT: Install the pinned systemd, kernel and FRR"
+  ansible.builtin.apt:
+    name: "{{ ((network_vxlanevpn_systemd_packages + network_vxlanevpn_systemd_installed.stdout_lines) | unique
+               if network_vxlanevpn_systemd_version is defined else [])
+              + (network_vxlanevpn_kernel_packages if network_vxlanevpn_kernel_version is defined else [])
+              + ((network_vxlanevpn_frr_packages + network_vxlanevpn_frr_installed.stdout_lines) | unique
+                 if network_vxlanevpn_frr_version is defined else []) }}"
+    state: latest
+    update_cache: true
+    policy_rc_d: 101
+    # A pinned version older than what's installed (Ubuntu moved on) is a
+    # downgrade, which apt refuses with -y unless allowed.
+    allow_downgrade: true
+  notify: network_vxlanevpn_reboot
+  when: network_vxlanevpn_systemd_version is defined or network_vxlanevpn_kernel_version is defined or network_vxlanevpn_frr_version is defined
