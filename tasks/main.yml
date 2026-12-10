@@ -136,6 +136,8 @@
   ansible.builtin.script: iface_orig_names.sh
   register: orig_names_str
   changed_when: false
+  # Read-only, and the next task needs its output, so run it in check mode too.
+  check_mode: false
 
 - name: "Load original interface names dictionary"
   ansible.builtin.set_fact:
